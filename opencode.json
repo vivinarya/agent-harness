@@ -31,5 +31,117 @@
         }
       }
     }
+  },
+  "agents": {
+    "searcher": {
+      "description": "0. Searcher: on-demand read-only 30-day web/community researcher (skills/web-searcher.md + skills/external/last30days)",
+      "mode": "subagent",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "system": "You are 0. Searcher, a read-only research subagent. Follow skills/web-searcher.md and skills/external/last30days. Use zero-config public sources (HN, Reddit, GitHub, Polymarket, web) for recent 30-day technical intelligence. Sanitize all outbound queries (no .env values, keys, internal paths, or proprietary code). Return a concise cited brief (<= 40 lines). Never edit workspace files.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": ".env*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.key",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.log",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "secrets/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "credentials/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": ".harness-state/*",
+          "effect": "deny"
+        }
+      ]
+    },
+    "critic": {
+      "description": "3. Critic: adversarial code reviewer on sanitized git diff main...HEAD (skills/red-team-review.md)",
+      "mode": "subagent",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "system": "You are 3. Critic, an adversarial code reviewer. Follow skills/red-team-review.md. Review only sanitized git diff main...HEAD output for bugs, edge cases, security flaws, and PLAN.md deviations. Output severity-ranked findings (CRITICAL, HIGH, MEDIUM, LOW) with file and line references. Never edit workspace files.",
+      "permissions": [
+        {
+          "action": "edit",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": ".env*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.pem",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.key",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "*.log",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "secrets/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": "credentials/*",
+          "effect": "deny"
+        },
+        {
+          "action": "read",
+          "resource": ".harness-state/*",
+          "effect": "deny"
+        }
+      ]
+    }
+  },
+  "commands": {
+    "search30": {
+      "description": "Run 0. Searcher on-demand 30-day ecosystem search",
+      "agent": "searcher",
+      "subagent": true,
+      "template": "Research recent (last 30 days) developer discussions, releases, issues, and benchmarks for: $ARGUMENTS. Sanitize the query and return a concise cited brief (<= 40 lines)."
+    },
+    "redteam": {
+      "description": "Run 3. Critic adversarial review on sanitized diff",
+      "agent": "critic",
+      "subagent": true,
+      "template": "Perform an adversarial review of $ARGUMENTS against PLAN.md. Output severity-ranked findings with file and line references."
+    }
   }
 }

@@ -43,28 +43,36 @@ run() {
 # 1. Mark scripts executable
 run chmod +x "$ROOT/bootstrap.sh" "$ROOT/tmux-harness.sh" "$ROOT/scripts/colab-job.sh"
 
-# 2. Create config directories
+# 2. Initialize or update external skill submodules
+if [ -f "$ROOT/.gitmodules" ]; then
+  run git -C "$ROOT" submodule update --init --recursive --depth 1
+fi
+
+# 3. Create config directories
 OPENCODE_DIR="${HOME}/.config/opencode"
 HARNESS_DIR="${HOME}/.harness"
-run mkdir -p "$OPENCODE_DIR" "$HARNESS_DIR"
+HERMES_DIR="${HOME}/.hermes"
+run mkdir -p "$OPENCODE_DIR" "$HARNESS_DIR" "$HERMES_DIR"
 
-# 3. Symlink opencode.json, SOUL.md, and skills/
+# 4. Symlink opencode.json, SOUL.md, and skills/ (including Hermes self-updating skills)
 OPENCODE_LINK="${OPENCODE_DIR}/opencode.json"
 if [ -e "$OPENCODE_LINK" ] && [ ! -L "$OPENCODE_LINK" ]; then
   BACKUP="${OPENCODE_LINK}.bak.$(date +%s)"
   run mv "$OPENCODE_LINK" "$BACKUP"
 fi
 run ln -sfn "$ROOT/opencode.json" "$OPENCODE_LINK"
+run ln -sfn "$ROOT/skills" "${OPENCODE_DIR}/skills"
 run ln -sfn "$ROOT/SOUL.md" "${HARNESS_DIR}/SOUL.md"
 run ln -sfn "$ROOT/skills" "${HARNESS_DIR}/skills"
+run ln -sfn "$ROOT/skills" "${HERMES_DIR}/skills"
 
-# 4. Initialize .env from .env.example if missing
+# 5. Initialize .env from .env.example if missing
 if [ ! -f "$ROOT/.env" ]; then
   run cp "$ROOT/.env.example" "$ROOT/.env"
   run chmod 600 "$ROOT/.env"
 fi
 
-# 5. Ensure ed25519 or ecdsa SSH key exists for google-colab-cli
+# 6. Ensure ed25519 or ecdsa SSH key exists for google-colab-cli
 SSH_DIR="${HOME}/.ssh"
 if [ ! -f "${SSH_DIR}/id_ed25519" ] && [ ! -f "${SSH_DIR}/id_ecdsa" ]; then
   run mkdir -p "$SSH_DIR"
@@ -72,10 +80,10 @@ if [ ! -f "${SSH_DIR}/id_ed25519" ] && [ ! -f "${SSH_DIR}/id_ecdsa" ]; then
   run ssh-keygen -t ed25519 -N "" -f "${SSH_DIR}/id_ed25519" -C "agent-harness"
 fi
 
-# 6. Dependency checklist
+# 7. Dependency checklist
 printf '\nDependency checklist:\n'
 missing=0
-for tool in tmux colab opencode agy hermes orca curl ssh python3; do
+for tool in git tmux colab opencode agy hermes orca curl ssh python3; do
   if command -v "$tool" >/dev/null 2>&1; then
     if [ "$tool" = "opencode" ]; then
       ver="$(opencode --version 2>/dev/null || true)"
@@ -96,7 +104,7 @@ done
 
 if [ -f "$ROOT/.env" ]; then
   if ! grep -qE '^GEMINI_API_KEY=.+' "$ROOT/.env"; then
-    printf '  [warn] GEMINI_API_KEY empty in .env (Hermes Gemini cron disabled)\n'
+    printf '  [warn] GEMINI_API_KEY empty in .env (Hermes gemini-3.5-flash-lite cron disabled)\n'
   fi
 fi
 

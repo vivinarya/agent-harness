@@ -1,21 +1,23 @@
 # SOUL.md - Global Operating Rules for Agent Harness
 
 ## 1. Secret Isolation (Hard Rule)
-- Never read, `cat`, print, log, or transmit `.env`, `.env.*`, `GEMINI_API_KEY`, `*.key`, `*.pem`, `secrets/`, or `credentials/`.
-- Reference secrets in code, prompts, and configs only by environment variable name (for example, `$GEMINI_API_KEY`).
-- Never pass raw working tree files, `.env` values, or unsanitized diffs to free or ad-supported agents (OpenCode Zen free tier, Freebuff).
-- Only a sanitized `git diff main...HEAD` excluding all secret paths (see `.freebuffignore`) may be sent to external critic sessions.
+- Never commit, read, `cat`, print, log, or transmit `.env`, `.env.*`, `*.pem`, `*.key`, `*.log`, `secrets/`, `credentials/`, or `.harness-state/`.
+- Reference secrets in code, prompts, and configs only by environment variable name (for example, `$GEMINI_API_KEY`, `$NOTION_API_KEY`, `$TELEGRAM_BOT_TOKEN`, `$TELEGRAM_CHAT_ID`).
+- Never pass raw working tree files, `.env` values, or unsanitized diffs to external or free tiers (OpenCode Zen, Freebuff, Google AI Studio) or outbound search queries.
+- Only a sanitized `git diff main...HEAD` excluding all secret paths (see `.freebuffignore`) may be sent to critic runs.
 
-## 2. Orca-First Role Separation
-All interactive stages run as tabs inside Orca. Opening the standalone Antigravity app is not required.
+## 2. 100% Inside-Orca 6-Agent Roster
+All interactive stages run as tabs inside Orca on Ubuntu (WSL2). Opening the standalone Antigravity app is not required.
 
-- **Plan tab**: `agy` (Claude Opus 5.5, medium effort) writes `PLAN.md` with target files, interfaces, edge cases, and test cases.
-- **Build tabs**: Orca parallel worktrees each run `opencode` configured with `colab/exec` (Colab L4 `Qwen4-35B-A3B` on `127.0.0.1:11435`, `--parallel 2` slots). There is no local GPU fallback; if Colab is down, pause builds until `./scripts/colab-job.sh` is running.
-- **Contrarian tab**: `opencode -m opencode/deepseek-v4.1-flash-free` on a sanitized diff only. For private reviews, use `colab/critic` on `127.0.0.1:11436` (optional second Colab L4 session via `./scripts/colab-job.sh --critic`). Overflow goes to batched 1-hour Freebuff sessions (no session pause available).
-- **Final Gate tab**: `agy` switched via `/model` to Gemini 4 Carbon for a one-shot security, `PLAN.md` conformance, and regression audit before Orca merge.
-- **Ops & Memory (tmux background)**: Hermes daemon (using `$GEMINI_API_KEY` for free Google AI Studio `gemini-4-hydrogen` / `gemini-3.8-flash` no-GPU cron), SQLite session search, `skills/*.md` updates, and Notion MCP concise digests (respecting Notion Free's 5,000 lifetime block limit).
+- **0. Searcher**: OpenCode v2 (`opencode/deepseek-v4.1-flash-free`) using `skills/web-searcher.md` + `skills/external/last30days` for on-demand, read-only 30-day technical and community research.
+- **1. Planner**: Antigravity CLI (`agy`, Claude Opus 5.5 medium effort) using `skills/external/superpowers` + `skills/external/mattpocock` -> writes `PLAN.md` (target files, interfaces, edge cases, test cases).
+- **2a. Builder**: OpenCode v2 (`colab/exec` on `127.0.0.1:11435`, `--ctx-size 65536 --parallel 2`) in parallel Orca worktrees using `skills/external/superpowers` + `skills/external/mattpocock`. There are zero local models; if Colab L4 is offline, pause builds until `./scripts/colab-job.sh` is running.
+- **2b. Designer**: Antigravity CLI (`agy`, Claude Sonnet 5.5 for UI/UX authoring; `/model` -> Gemini 4 Carbon for visual audits) using `skills/frontend-design.md` + `skills/external/mengto-design`.
+- **3. Critic**: OpenCode v2 (`opencode/deepseek-v4.1-flash-free`, Freebuff 1-hour batch overflow, or `127.0.0.1:11436` private Colab `colab/critic` via `./scripts/colab-job.sh --critic`) using `skills/red-team-review.md`.
+- **4. Merge Gate**: Antigravity CLI (`agy`, `/model` -> Gemini 4 Carbon) using `skills/carbon-gate.md` for one-shot security, `PLAN.md` conformance, and regression verification before Orca merge.
 
-## 3. Prohibited Actions
-- Zero extra API spend: never configure or invoke paid Anthropic, DeepSeek, AWS Bedrock, or Langfuse endpoints.
-- Never hardcode tokens, API keys, or private keys in repository files, scripts, or skill templates.
-- Never bind model servers or tunnels to `0.0.0.0`; bind strictly to `127.0.0.1`.
+## 3. Background Ops & Budget Caps
+- **Colab Pro L4 GPU Target (<= 120 CU/month):** Always run with `KEEP_ALIVE=0` so `scripts/colab-job.sh` tears down the VM on exit. Never leave idle Colab runtimes open.
+- **Hermes Daemon (tmux background, GCP Credit-Backed):** Uses `gemini-3.5-flash-lite` via `$GEMINI_API_KEY` (targeting ~INR 100-400/month under a INR 1,000/month credit cap) for automated cron schedules, self-updating `skills/*.md` (symlinked via `~/.hermes/skills`), Notion MCP digests (`<= 15` blocks per entry), and Telegram notifications.
+- **Zero Local Models:** All GPU inference runs exclusively on ephemeral Google Colab Pro L4; do not run local inference servers.
+- **Loopback Only:** Bind all tunneled endpoints strictly to `127.0.0.1` (`:11435`, `:11436`), never `0.0.0.0`.

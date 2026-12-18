@@ -1,151 +1,180 @@
 # agent-harness
 
+![Ubuntu WSL2](https://img.shields.io/badge/Host-Ubuntu%20WSL2-E95420)
 ![Orca](https://img.shields.io/badge/Orchestration-Orca-000000)
 ![OpenCode](https://img.shields.io/badge/Execution-OpenCode%20v2-3776AB)
-![llama-server](https://img.shields.io/badge/Inference-llama--server-F74C00)
-![Google Models](https://img.shields.io/badge/Models-Google%20Models-4285F4)
+![Colab Pro L4](https://img.shields.io/badge/GPU-Colab%20Pro%20L4-F9AB00)
+![Hermes](https://img.shields.io/badge/Ops-Hermes%20%2B%20Gemini%203.5%20Flash--Lite-4285F4)
 
-Zero-extra-spend, 100% inside-Orca multi-agent coding harness across Ghostty + tmux, Orca, Antigravity (`agy`), OpenCode v2, Hermes, Notion MCP, remote `llama-server`, and Google Models.
+Production multi-agent coding harness running on Ubuntu (WSL2) with Ghostty + tmux in the background and 100% of interactive work inside Orca. Zero local models; remote GPU inference runs exclusively on ephemeral Google Colab Pro L4 (`llama-server`, `120 CU/month` target) alongside free/credit-backed cloud models.
 
 ## Table of Contents
 
 - [Key Features](#key-features)
 - [Architecture Overview](#architecture-overview)
-- [Execution Flow](#execution-flow)
-- [Port Map](#port-map)
+- [6-Agent Orca Roster](#6-agent-orca-roster)
+- [Port Map & Monthly Budget](#port-map--monthly-budget)
 - [Prerequisites](#prerequisites)
 - [Quickstart](#quickstart)
-- [Daily Workflow (Inside Orca)](#daily-workflow-inside-orca)
+- [End-to-End Orca Workflow](#end-to-end-orca-workflow)
 - [Scheduled Cron Examples](#scheduled-cron-examples)
 - [Secret Isolation](#secret-isolation)
 - [Troubleshooting](#troubleshooting)
 
 ## Key Features
 
-- **100% Inside-Orca Workflow:** Plan, Build, Contrarian Critic, and Final Merge Gate all run as tabs inside Orca.
-- **Zero Laptop GPU:** Remote `llama-server` (`Qwen4-35B-A3B`) over SSH port forwarding (`127.0.0.1:11435`) with `--parallel 2` concurrent slots (`32768` context per slot).
-- **Google Models & Free Cloud Tiers:** `agy` (Opus 5.5 for planning, Gemini 4 Carbon for final gate), `opencode/deepseek-v4.1-flash-free` for adversarial review, and Gemini (`gemini-4-hydrogen` / `gemini-3.8-flash`) for Hermes no-GPU cron.
-- **Strict Secret Isolation:** Hard `.gitignore` and `.freebuffignore` exclusions plus `SOUL.md` rules ensure `.env`, `GEMINI_API_KEY`, and credentials are never read, printed, or sent to free/ad-supported tiers.
-- **Lightweight Project Memory:** Hermes daemon with SQLite session search, `skills/*.md` updates, and `<=15`-block Notion MCP digests.
+- **100% Inside Orca (6-Agent Roster):** Searcher, Planner, Builder, Designer, Critic, and Merge Gate all run inside Orca tabs without opening the standalone Antigravity app.
+- **Zero Local Models, Colab-Only GPU:** Remote `llama-server` (`Qwen4-35B-A3B`) on Google Colab Pro L4 over SSH port forwarding (`127.0.0.1:11435`) with `--ctx-size 65536 --parallel 2` (`32768` context per slot).
+- **GCP Credit-Backed Hermes Ops:** Background `hermes` daemon defaults to `gemini-3.5-flash-lite` via `GEMINI_API_KEY` (~INR 100-400/month under a INR 1,000/month credit cap) for cron schedules, self-updating `skills/*.md`, `<=15`-block Notion MCP digests, and Telegram notifications.
+- **Submodule Skill Packs:** `superpowers`, `mattpocock`, `mengto-design`, and `last30days` pinned under `skills/external/` and symlinked into OpenCode, Harness, and Hermes.
+- **Strict Secret Isolation:** `.gitignore`, `.freebuffignore`, `SOUL.md`, and subagent read-denial rules ensure `.env*`, keys, logs, and credentials are never committed, printed, or sent to free/external tiers.
 
 ## Architecture Overview
 
 ```mermaid
 flowchart TD
     subgraph L1["1. Context & Guardrails"]
-        SOUL["SOUL.md<br/>.env isolation & secret rules"]
-        SKILLS["Skill Library<br/>skills/*.md workflows"]
-        NOTION["Notion MCP<br/>Short ADRs & project memory"]
+        SOUL["SOUL.md<br/>Secret isolation & roster rules"]
+        SKILLS["skills/*.md + skills/external/*<br/>superpowers, mattpocock, mengto, last30days"]
+        NOTION["Notion MCP + Telegram<br/><=15-block ADRs & alerts"]
     end
 
-    subgraph L2["2. Orca Orchestration (Interactive)"]
-        PLAN["1. Plan<br/>agy / Opus 5.5 -> PLAN.md"]
-        BUILD["2. Build<br/>OpenCode v2 parallel worktrees"]
-        CRITIC["3. Critic<br/>DeepSeek Free / sanitized diff"]
-        GATE["4. Merge Gate<br/>agy / Carbon final audit"]
+    subgraph L2["2. Orca Orchestration (100% Interactive)"]
+        S0["0. Searcher<br/>OpenCode (deepseek-v4.1-flash-free)"]
+        S1["1. Planner<br/>agy (Opus 5.5) -> PLAN.md"]
+        S2A["2a. Builder<br/>OpenCode (colab/exec) worktrees"]
+        S2B["2b. Designer<br/>agy (Sonnet 5.5 / Carbon)"]
+        S3["3. Critic<br/>OpenCode (DeepSeek Free / Freebuff / :11436)"]
+        S4["4. Merge Gate<br/>agy (Gemini 4 Carbon)"]
     end
 
     subgraph L3["3. Background Daemon (Ghostty + tmux)"]
-        BRIDGE["SSH Tunnel Bridge<br/>127.0.0.1:11435 / :11436"]
-        HERMES["Hermes Daemon<br/>Cron + SQLite + Notion sync"]
+        TUNNEL["Colab SSH Tunnel<br/>127.0.0.1:11435 / :11436"]
+        HERMES["Hermes Daemon<br/>gemini-3.5-flash-lite + Cron + SQLite"]
     end
 
-    subgraph L4["4. Remote Inference (Zero Laptop GPU)"]
-        LLAMA["llama-server<br/>Qwen4-35B-A3B (--parallel 2)"]
-        GMOD["Google Models<br/>Opus 5.5 / Carbon (Plan & Gate)"]
-        FREE["Free Cloud Tiers<br/>DeepSeek / Hydrogen (Critic & Cron)"]
+    subgraph L4["4. Remote Inference (Zero Local Models)"]
+        L4A["Colab Pro L4 #1 (exec)<br/>llama-server Qwen4-35B-A3B (--parallel 2)"]
+        L4B["Colab Pro L4 #2 (critic, optional)<br/>llama-server Qwen4-35B-A3B"]
+        CLOUD["Cloud Tiers<br/>Opus 5.5 / Sonnet 5.5 / Carbon / DeepSeek Free / Flash-Lite"]
     end
 
     L1 --> L2
-    L2 --> L3
-    BRIDGE --> LLAMA
-    L2 --> GMOD
-    HERMES --> FREE
+    S2A --> TUNNEL
+    S3 --> TUNNEL
+    TUNNEL --> L4A
+    TUNNEL --> L4B
+    S0 --> CLOUD
+    S1 --> CLOUD
+    S2B --> CLOUD
+    S4 --> CLOUD
+    HERMES --> CLOUD
+    HERMES --> NOTION
 ```
 
 ```text
 agent-harness/
-|-- .env.example              # Non-secret default configuration template
-|-- .gitignore                # Excludes .env*, *.key, *.pem, secrets/, .harness-state/
-|-- .freebuffignore           # Hard isolation for free/ad-supported critic sessions
-|-- SOUL.md                   # Global secret isolation & Orca-first role rules
-|-- bootstrap.sh              # Symlinks configs, checks deps, ensures ed25519 key
-|-- tmux-harness.sh           # 2-pane background daemon (tunnel bridge + hermes)
-|-- opencode.json             # OpenCode v2 config (llama-server :11435 / :11436 + Zen)
+|-- .env.example
+|-- .gitignore
+|-- .freebuffignore
+|-- README.md
+|-- SOUL.md
+|-- bootstrap.sh
+|-- opencode.json
+|-- tmux-harness.sh
 |-- scripts/
-|   |-- colab_boot.py         # Remote llama-server CUDA build & parallel-slot launcher
-|   `-- colab-job.sh          # SSH tunnel lifecycle, --critic mode, auto-teardown
+|   |-- colab_boot.py
+|   `-- colab-job.sh
 `-- skills/
-    |-- red-team-review.md    # Sanitized diff adversarial review + Freebuff batching
-    |-- carbon-gate.md        # One-shot Gemini 4 Carbon pre-merge audit
-    |-- colab-l4-boot.md      # Remote llama-server boot & health verification
-    `-- notion-digest.md      # <=15-block ADR/milestone digest template
+    |-- README.md
+    |-- web-searcher.md
+    |-- frontend-design.md
+    |-- red-team-review.md
+    |-- carbon-gate.md
+    |-- colab-l4-boot.md
+    |-- notion-digest.md
+    `-- external/
+        |-- superpowers/       (git submodule -> https://github.com/obra/superpowers)
+        |-- mattpocock/        (git submodule -> https://github.com/mattpocock/skills)
+        |-- mengto-design/     (git submodule -> https://github.com/MengTo/Skills)
+        `-- last30days/        (git submodule -> https://github.com/mvanhorn/last30days-skill)
 ```
 
-## Execution Flow
+## 6-Agent Orca Roster
 
-1. **Plan:** In the Orca **Plan tab**, `agy` (Opus 5.5, medium effort) writes `PLAN.md` with target files, interfaces, edge cases, and test cases.
-2. **Build:** In Orca **Build tabs** (parallel worktrees), `opencode` executes against `llama-server` (`127.0.0.1:11435`) with `--parallel 2` concurrent slots.
-3. **Critic:** In the Orca **Contrarian tab**, `opencode -m opencode/deepseek-v4.1-flash-free` reviews a sanitized `git diff main...HEAD` (or `127.0.0.1:11436` for private reviews).
-4. **Merge Gate:** In the Orca **Gate tab**, `agy` switched via `/model` to Gemini 4 Carbon runs a one-shot security, `PLAN.md` conformance, and regression audit before merging.
+| # | Role | Tool & Model | Primary Skills |
+| --- | --- | --- | --- |
+| `0` | Searcher | OpenCode v2 (`opencode/deepseek-v4.1-flash-free`) | [skills/web-searcher.md](skills/web-searcher.md) + `skills/external/last30days` |
+| `1` | Planner | `agy` (Claude Opus 5.5, medium effort) | `skills/external/superpowers` + `skills/external/mattpocock` |
+| `2a` | Builder | OpenCode v2 (`colab/exec` on `:11435`, parallel worktrees) | `skills/external/superpowers` + `skills/external/mattpocock` |
+| `2b` | Designer | `agy` (Claude Sonnet 5.5; `/model` -> Gemini 4 Carbon audit) | [skills/frontend-design.md](skills/frontend-design.md) + `skills/external/mengto-design` |
+| `3` | Critic | OpenCode v2 (`opencode/deepseek-v4.1-flash-free`, Freebuff 1h, or `:11436`) | [skills/red-team-review.md](skills/red-team-review.md) |
+| `4` | Merge Gate | `agy` (`/model` -> Gemini 4 Carbon) | [skills/carbon-gate.md](skills/carbon-gate.md) |
 
-## Port Map
+Background Ops: **Hermes** (`gemini-3.5-flash-lite` via `GEMINI_API_KEY`) handles cron schedules, self-updating `skills/*.md`, Notion MCP digests (`<=15` blocks), and Telegram alerts.
+
+## Port Map & Monthly Budget
 
 | Address | Service | Purpose |
 | --- | --- | --- |
-| `127.0.0.1:11435` | `llama-server` (exec) | Primary SSH-tunneled `Qwen4-35B-A3B` (`--parallel 2` slots) |
-| `127.0.0.1:11436` | `llama-server` (critic) | Optional second SSH-tunneled instance (`--critic`) |
+| `127.0.0.1:11435` | Colab L4 `llama-server` (`colab/exec`) | Primary SSH-tunneled `Qwen4-35B-A3B` (`--ctx-size 65536 --parallel 2`) |
+| `127.0.0.1:11436` | Colab L4 `llama-server` (`colab/critic`) | Optional second SSH-tunneled session (`./scripts/colab-job.sh --critic`) |
+
+- **Colab Pro GPU Budget:** Target `<= 120 CU/month` by keeping `KEEP_ALIVE=0` on all interactive and cron jobs so VMs tear down immediately on exit.
+- **GCP Credit Budget:** Hermes runs on `gemini-3.5-flash-lite` (~INR 100-400/month under a INR 1,000/month credit cap).
 
 ## Prerequisites
 
-- **Linux or WSL2** (run the tunnel CLI inside WSL2/Linux to avoid native Windows OpenSSH/termios issues).
-- Terminal: Ghostty + `tmux`.
-- Tools: `tmux`, `opencode` (v2.x), `agy`, `hermes`, `orca`, `curl`, `ssh`, `python3`.
+- **Ubuntu (WSL2)** inside **Ghostty + tmux** (`google-colab-cli` runs inside WSL2/Linux to avoid native Windows OpenSSH/termios issues).
+- Tools: `git`, `tmux`, `colab` (`google-colab-cli`), `opencode` (v2.x), `agy`, `hermes`, `orca`, `curl`, `ssh`, `python3`.
 
 ## Quickstart
 
 ```bash
-git clone <your-repo-url> agent-harness
+git clone --recurse-submodules <your-repo-url> agent-harness
 cd agent-harness
 ./bootstrap.sh
 ```
 
-1. Edit `.env` and set `GEMINI_API_KEY=` for Hermes no-GPU cron (keep `.env` untracked).
-2. Start the background daemon layout:
+1. Edit `.env` and set `GEMINI_API_KEY=`, `NOTION_API_KEY=`, `TELEGRAM_BOT_TOKEN=`, and `TELEGRAM_CHAT_ID=` (keep `.env` untracked).
+2. Start the 2-pane background daemon:
    ```bash
    ./tmux-harness.sh
    ```
-3. Press `Enter` in tmux Pane 0 when ready to start the remote `llama-server` tunnel.
-4. Open Orca and run all Plan, Build, Contrarian, and Gate tabs inside Orca.
+3. Press `Enter` in tmux Pane 0 when ready to boot Colab L4 (`KEEP_ALIVE=0 ./scripts/colab-job.sh`). Pane 1 runs `hermes` with `HERMES_MODEL=gemini-3.5-flash-lite`.
+4. Open Orca and run all 6 agents as tabs inside Orca.
 
-`bootstrap.sh` marks scripts executable, symlinks `opencode.json`, `SOUL.md`, and `skills/` into `$HOME`, creates `.env` from `.env.example` if missing, ensures an `ed25519` SSH key exists, and prints a dependency checklist. Use `./bootstrap.sh --dry-run` to preview without modifying `$HOME`.
+`bootstrap.sh` initializes submodules, marks scripts executable, symlinks `opencode.json`, `SOUL.md`, and `skills/` into `$HOME` (`~/.config/opencode`, `~/.harness`, `~/.hermes`), creates `.env` from `.env.example` if missing, ensures an `ed25519` SSH key exists, and runs a dependency checklist. Preview without changes using `./bootstrap.sh --dry-run`.
 
-## Daily Workflow (Inside Orca)
+## End-to-End Orca Workflow
 
-1. **Plan tab (`agy`):** Run `agy` (Opus 5.5, medium effort) to write `PLAN.md`.
-2. **Build tabs (`opencode` + Orca worktrees):** Run parallel Orca worktree tabs with `opencode` (`colab/exec` default). One `llama-server` instance serves `COLAB_PARALLEL=2` concurrent slots (`65536 / 2 = 32768` context per slot); additional concurrent worktrees queue cleanly. See [skills/colab-l4-boot.md](skills/colab-l4-boot.md).
-3. **Contrarian tab (`opencode`):** Run `opencode -m opencode/deepseek-v4.1-flash-free` on a sanitized `git diff main...HEAD` (or batched 1-hour Freebuff overflow). For private reviews, start `./scripts/colab-job.sh --critic` (`127.0.0.1:11436`) and use `-m colab/critic`. See [skills/red-team-review.md](skills/red-team-review.md).
-4. **Final Gate tab (`agy`):** Switch `agy` via `/model` to Gemini 4 Carbon and run the one-shot security, `PLAN.md` conformance, and regression audit before merging Orca worktrees. See [skills/carbon-gate.md](skills/carbon-gate.md).
-5. **Ops & Memory (Hermes background):** Hermes runs in tmux Pane 1 for SQLite session search, `skills/*.md` updates, no-GPU Gemini cron (`gemini-4-hydrogen` / `gemini-3.8-flash` via `GEMINI_API_KEY`), and `<=15`-block Notion MCP digests ([skills/notion-digest.md](skills/notion-digest.md)).
+1. **0. Searcher (on-demand):** Run `/search30 <topic>` in OpenCode for sanitized 30-day HN/Reddit/GitHub/web intelligence ([skills/web-searcher.md](skills/web-searcher.md)).
+2. **1. Planner (`agy` Opus 5.5):** Interview requirements (`grill-me`), align on edge cases, and write `PLAN.md`.
+3. **2a. Builder (`opencode` `colab/exec`):** Execute tasks in parallel Orca worktrees sharing the 2 Colab L4 slots (`65536 / 2 = 32768` context per slot) with `superpowers` TDD loops ([skills/colab-l4-boot.md](skills/colab-l4-boot.md)).
+4. **2b. Designer (`agy` Sonnet 5.5 -> Carbon):** Build UI/UX with `skills/external/mengto-design` (`no-ai-design-slop`) and switch `/model` to Gemini 4 Carbon for visual audits ([skills/frontend-design.md](skills/frontend-design.md)).
+5. **3. Critic (`opencode`):** Run adversarial review on sanitized `git diff main...HEAD` via `opencode/deepseek-v4.1-flash-free`, Freebuff 1h batch overflow, or private `./scripts/colab-job.sh --critic` on `:11436` ([skills/red-team-review.md](skills/red-team-review.md)).
+6. **4. Merge Gate (`agy` Carbon):** Switch `/model` to Gemini 4 Carbon for final security, `PLAN.md` conformance, and regression verification ([skills/carbon-gate.md](skills/carbon-gate.md)).
+7. **Hermes Ops (background):** Sync `<=15`-block Notion digests, update `skills/*.md`, and send Telegram completion alerts ([skills/notion-digest.md](skills/notion-digest.md)).
 
 ## Scheduled Cron Examples
 
-`scripts/colab-job.sh` accepts a command as positional arguments, boots the remote `llama-server` tunnel on `127.0.0.1:11435`, runs the job, and tears down on exit:
+Run an automated Colab L4 job with automatic VM teardown (`KEEP_ALIVE=0`):
 
 ```cron
-# Nightly 02:00 batch refactor/test run on remote llama-server with automatic teardown
+# Nightly 02:00 batch test and lint sweep on Colab L4
 0 2 * * * cd $HOME/agent-harness && ./scripts/colab-job.sh opencode run -m colab/exec "Run nightly test and lint sweep" >> $HOME/.harness/cron.log 2>&1
 ```
 
-For no-GPU scheduled tasks (summaries, digest generation, triage), run Hermes cron directly using `GEMINI_API_KEY` from `.env`.
+For no-GPU scheduled tasks (Notion digests, triage, Telegram summaries), run Hermes cron using `HERMES_MODEL=gemini-3.5-flash-lite` and `GEMINI_API_KEY` from `.env`.
 
 ## Secret Isolation
 
 - `.gitignore` and `.freebuffignore` exclude `.env`, `.env.*` (`.gitignore` keeps `!.env.example`), `*.pem`, `*.key`, `*.log`, `secrets/`, `credentials/`, and `.harness-state/`.
-- `SOUL.md` forbids reading, printing, or sending `.env` or `GEMINI_API_KEY`; only sanitized `git diff main...HEAD` output is permitted in free/ad-supported critic sessions.
+- `SOUL.md` and `opencode.json` subagent permissions block reading or transmitting secret files and limit external critic runs to sanitized `git diff main...HEAD` output.
 
 ## Troubleshooting
 
-- **SSH tunnel fails:** Verify `~/.ssh/id_ed25519` exists (`./bootstrap.sh`).
+- **Submodules empty after clone:** Run `git submodule update --init --recursive --depth 1` (or `./bootstrap.sh`).
+- **SSH tunnel fails:** Verify `~/.ssh/id_ed25519` exists (`./bootstrap.sh`) and `colab sessions` lists `harness-l4`.
 - **Port 11435 or 11436 already in use:** Stop any stale SSH tunnel or previous `colab-job.sh` process before re-running.
-- **`opencode` cannot reach `llama-server`:** Verify the tunnel is up with `curl -fsS http://127.0.0.1:11435/v1/models`.
+- **`opencode` cannot reach `colab/exec`:** Check `curl -fsS http://127.0.0.1:11435/v1/models`.

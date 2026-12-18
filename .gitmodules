@@ -1,0 +1,12 @@
+[submodule "skills/external/superpowers"]
+	path = skills/external/superpowers
+	url = https://github.com/obra/superpowers
+[submodule "skills/external/mattpocock"]
+	path = skills/external/mattpocock
+	url = https://github.com/mattpocock/skills
+[submodule "skills/external/mengto-design"]
+	path = skills/external/mengto-design
+	url = https://github.com/MengTo/Skills
+[submodule "skills/external/last30days"]
+	path = skills/external/last30days
+	url = https://github.com/mvanhorn/last30days-skill
