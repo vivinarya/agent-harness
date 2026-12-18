@@ -1,0 +1,21 @@
+# Secrets and runtime state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+secrets/
+credentials/
+.harness-state/
+id_rsa*
+id_ed25519*
+credentials.json
+service-account*.json
+.netrc
+
+# Python and model artifacts
+__pycache__/
+*.gguf
