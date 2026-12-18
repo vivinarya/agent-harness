@@ -1,0 +1,18 @@
+# Hard isolation for free/ad-supported review sessions (Freebuff / Zen)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+secrets/
+credentials/
+.harness-state/
+id_rsa*
+id_ed25519*
+credentials.json
+service-account*.json
+.netrc
+.git/
+*.gguf

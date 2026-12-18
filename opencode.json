@@ -1,0 +1,35 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "colab/exec",
+  "provider": {
+    "colab": {
+      "name": "Colab L4 (SSH tunnel)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:11435/v1",
+        "apiKey": "sk-colab-local"
+      },
+      "models": {
+        "exec": {
+          "name": "Qwen4-35B-A3B exec (Colab L4 :11435)",
+          "modelID": "qwen4-35b-a3b",
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        },
+        "critic": {
+          "name": "Qwen4-35B-A3B critic (Colab L4 :11436)",
+          "modelID": "qwen4-35b-a3b",
+          "settings": {
+            "baseURL": "http://127.0.0.1:11436/v1"
+          },
+          "limit": {
+            "context": 32768,
+            "output": 8192
+          }
+        }
+      }
+    }
+  }
+}
